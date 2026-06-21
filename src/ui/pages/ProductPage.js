@@ -16,33 +16,36 @@ export async function renderProduct(container, app, productId) {
 
         container.innerHTML = `
             <div class="viewer-layout">
-                <div class="viewer-canvas-wrap" id="viewer-container">
-                    <div class="viewer-hint">🖱️ Вращение · Колёсико — зум · ПКМ — перемещение</div>
+                <div class="viewer-canvas-wrap glass-panel" id="viewer-container">
+                    <div class="viewer-hint">Вращение · Зум · Перемещение</div>
                 </div>
-                <div class="viewer-info">
+                <div class="viewer-info glass-panel">
+                    ${product.image_url ? `
+                        <div class="product-detail-image">
+                            <img src="${escapeHtml(product.image_url)}" alt="${escapeHtml(product.title)}">
+                        </div>
+                    ` : ''}
                     <h1>${escapeHtml(product.title)}</h1>
-                    <div class="product-price" style="font-size: 1.6rem; margin: 0.75rem 0;">
-                        ${formatPrice(product.price)}
-                    </div>
-                    <p style="color: var(--text-muted); margin-bottom: 1rem;">${escapeHtml(product.description)}</p>
-                    <div class="product-meta" style="margin-bottom: 1rem;">
+                    <div class="product-price product-price-lg">${formatPrice(product.price)}</div>
+                    <p class="product-description">${escapeHtml(product.description)}</p>
+                    <div class="product-meta product-meta-block">
                         <div>Продавец: <strong>${escapeHtml(product.seller_name ?? '—')}</strong></div>
                         <div>Категория: ${escapeHtml(product.category)}</div>
                         <div>Просмотров: ${product.views}</div>
-                        ${product.texture_set ? `<div>Текстуры: ${escapeHtml(product.texture_set)} (Poliigon)</div>` : ''}
+                        ${product.texture_set ? `<div>Текстуры: ${escapeHtml(product.texture_set)}</div>` : ''}
                     </div>
                     <div class="rating-summary">
                         <div class="rating-big">${Number(summary.average).toFixed(1)}</div>
                         <div>
                             <div class="review-stars">${renderStars(Number(summary.average))}</div>
-                            <div style="font-size: 0.85rem; color: var(--text-muted);">${summary.total} отзывов</div>
+                            <div class="rating-count">${summary.total} отзывов</div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <section style="margin-top: 2rem;">
-                <h2 class="page-title" style="font-size: 1.2rem;">Отзывы</h2>
+            <section class="reviews-section glass-panel">
+                <h2 class="section-title">Отзывы</h2>
                 ${renderRatingBars(summary)}
                 <div id="review-form-wrap"></div>
                 <div class="review-list" id="review-list">

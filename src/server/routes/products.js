@@ -73,15 +73,15 @@ export async function productRoutes(fastify) {
     fastify.post('/api/products', {
         onRequest: [fastify.authenticate, fastify.requireSeller]
     }, async (request, reply) => {
-        const { title, description, price, category, model_url, model_id, texture_set, model_scale, stock } = request.body ?? {};
+        const { title, description, price, category, model_url, model_id, texture_set, model_scale, stock, image_url } = request.body ?? {};
 
         if (!title || !price || !model_url) {
             return reply.code(400).send({ error: 'Заполните обязательные поля' });
         }
 
         const result = await dbManager.query(
-            `INSERT INTO products (seller_id, title, description, price, category, model_url, model_id, texture_set, model_scale, stock)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            `INSERT INTO products (seller_id, title, description, price, category, model_url, model_id, texture_set, model_scale, stock, image_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
              RETURNING *`,
             [
                 request.user.id,
@@ -93,7 +93,8 @@ export async function productRoutes(fastify) {
                 model_id ?? null,
                 texture_set ?? null,
                 model_scale ?? 1.0,
-                stock ?? 1
+                stock ?? 1,
+                image_url ?? null
             ]
         );
 

@@ -119,6 +119,11 @@ export async function renderSellerDashboard(container, app) {
                             <input name="model_scale" type="number" step="0.1" value="1" id="scale-input">
                         </div>
                     </div>
+                    <div class="form-group">
+                        <label>Карточка товара <span class="label-hint">(опционально, JPG/PNG/WebP до 5 МБ)</span></label>
+                        <input type="file" name="image" id="product-image" accept="image/jpeg,image/png,image/webp,image/gif">
+                        <div id="image-preview" class="image-preview hidden"></div>
+                    </div>
                     <button type="submit" class="btn btn-primary">Добавить товар</button>
                 </form>
             </div>
@@ -135,12 +140,33 @@ export async function renderSellerDashboard(container, app) {
             document.getElementById('scale-input').value = opt.dataset.scale;
         });
 
+        const imageInput = document.getElementById('product-image');
+        const imagePreview = document.getElementById('image-preview');
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files[0];
+            if (!file) {
+                imagePreview.classList.add('hidden');
+                imagePreview.innerHTML = '';
+                return;
+            }
+            const url = URL.createObjectURL(file);
+            imagePreview.classList.remove('hidden');
+            imagePreview.innerHTML = `<img src="${url}" alt="Превью">`;
+        });
+
         document.getElementById('add-product-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const form = e.target;
             const opt = modelSelect.selectedOptions[0];
 
             try {
+                let image_url = null;
+                const imageFile = imageInput.files[0];
+                if (imageFile) {
+                    const upload = await api.uploadProductImage(imageFile);
+                    image_url = upload.url;
+                }
+
                 await api.createProduct({
                     title: form.title.value,
                     description: form.description.value,
@@ -150,7 +176,8 @@ export async function renderSellerDashboard(container, app) {
                     model_id: opt.value,
                     texture_set: opt.dataset.texture,
                     model_scale: Number(form.model_scale.value),
-                    stock: Number(form.stock.value)
+                    stock: Number(form.stock.value),
+                    image_url
                 });
                 showToast('Товар добавлен!', 'success');
                 form.reset();

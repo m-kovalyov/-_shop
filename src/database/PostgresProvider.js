@@ -59,6 +59,7 @@ export class PostgresProvider {
                 views INTEGER DEFAULT 0,
                 favorites INTEGER DEFAULT 0,
                 is_active BOOLEAN DEFAULT TRUE,
+                image_url VARCHAR(500),
                 created_at TIMESTAMP DEFAULT NOW(),
                 updated_at TIMESTAMP DEFAULT NOW()
             );
@@ -98,6 +99,10 @@ export class PostgresProvider {
             CREATE INDEX IF NOT EXISTS idx_products_seller ON products(seller_id);
             CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
             CREATE INDEX IF NOT EXISTS idx_product_views_product ON product_views(product_id);
+        `);
+
+        await this.pool.query(`
+            ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url VARCHAR(500)
         `);
     }
 

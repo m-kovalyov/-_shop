@@ -6,9 +6,14 @@ export class SceneManager {
         this.scene = null;
     }
 
-    create() {
+    create(options = {}) {
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(SCENE_CONFIG.background);
+
+        if (options.transparent) {
+            this.scene.background = null;
+        } else {
+            this.scene.background = new THREE.Color(SCENE_CONFIG.background);
+        }
 
         if (SCENE_CONFIG.fog.enable) {
             this.scene.fog = new THREE.FogExp2(

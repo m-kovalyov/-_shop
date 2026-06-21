@@ -32,14 +32,10 @@ export class ProductViewer {
         this.container.appendChild(this.renderer.domElement);
 
         this.sceneManager = new SceneManager();
-        const scene = this.sceneManager.create();
+        const scene = this.sceneManager.create({ transparent: true });
 
         this.lightManager = new LightManager(scene);
         this.lightManager.createAll();
-
-        const grid = new THREE.GridHelper(10, 20, 0x2e3348, 0x1a1d27);
-        grid.position.y = -0.01;
-        scene.add(grid);
 
         this.modelLoader = new ModelLoader(scene);
 

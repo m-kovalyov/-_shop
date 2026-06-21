@@ -10,7 +10,9 @@ import { authRoutes } from './src/server/routes/auth.js';
 import { productRoutes } from './src/server/routes/products.js';
 import { reviewRoutes } from './src/server/routes/reviews.js';
 import { adminRoutes } from './src/server/routes/admin.js';
+import { uploadRoutes } from './src/server/routes/upload.js';
 import { initSocketIO } from './src/server/sockets/index.js';
+import multipart from '@fastify/multipart';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -24,6 +26,10 @@ const fastify = Fastify({ logger: false });
 await fastify.register(fastifyCors, { origin: true });
 
 await fastify.register(fastifyJwt, { secret: JWT_SECRET });
+
+await fastify.register(multipart, {
+    limits: { fileSize: 5 * 1024 * 1024 }
+});
 
 fastify.decorate('authenticate', async function (request, reply) {
     try {
@@ -65,6 +71,7 @@ await authRoutes(fastify);
 await productRoutes(fastify);
 await reviewRoutes(fastify);
 await adminRoutes(fastify);
+await uploadRoutes(fastify);
 
 fastify.get('/api/health', async () => ({
     status: 'ok',

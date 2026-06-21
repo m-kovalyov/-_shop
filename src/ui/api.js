@@ -15,7 +15,11 @@ class ApiClient {
     }
 
     async request(path, options = {}) {
-        const headers = { 'Content-Type': 'application/json', ...options.headers };
+        const headers = { ...options.headers };
+
+        if (!options.rawBody) {
+            headers['Content-Type'] = 'application/json';
+        }
 
         if (this.token) {
             headers.Authorization = `Bearer ${this.token}`;
@@ -24,7 +28,7 @@ class ApiClient {
         const response = await fetch(`${API_BASE}${path}`, {
             ...options,
             headers,
-            body: options.body ? JSON.stringify(options.body) : undefined
+            body: options.rawBody ?? (options.body ? JSON.stringify(options.body) : undefined)
         });
 
         const data = await response.json().catch(() => ({}));
@@ -63,6 +67,15 @@ class ApiClient {
 
     createProduct(data) {
         return this.request('/products', { method: 'POST', body: data });
+    }
+
+    uploadProductImage(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        return this.request('/upload/product-image', {
+            method: 'POST',
+            rawBody: formData
+        });
     }
 
     updateProduct(id, data) {
