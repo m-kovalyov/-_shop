@@ -1,0 +1,220 @@
+import { api } from '../api.js';
+import { MODELS_CONFIG } from '../../config/model.js';
+import { formatPrice, showToast, escapeHtml } from '../utils.js';
+
+export async function renderSellerDashboard(container, app) {
+    container.innerHTML = '<div class="empty-state">Загрузка панели продавца...</div>';
+
+    try {
+        const [{ stats, topProducts, dailyViews }] = await Promise.all([
+            api.getSellerAnalytics()
+        ]);
+
+        const maxViews = Math.max(...dailyViews.map(d => Number(d.count)), 1);
+
+        container.innerHTML = `
+            <h1 class="page-title">Панель продавца</h1>
+            <p class="page-subtitle">Мониторинг спроса и управление товарами</p>
+
+            <div class="stats-grid">
+                <div class="card stat-card">
+                    <div class="stat-value">${stats.total_products}</div>
+                    <div class="stat-label">Товаров</div>
+                </div>
+                <div class="card stat-card">
+                    <div class="stat-value">${stats.total_views}</div>
+                    <div class="stat-label">Просмотров</div>
+                </div>
+                <div class="card stat-card">
+                    <div class="stat-value">${stats.total_favorites}</div>
+                    <div class="stat-label">В избранном</div>
+                </div>
+                <div class="card stat-card">
+                    <div class="stat-value">${Number(stats.avg_rating).toFixed(1)}</div>
+                    <div class="stat-label">Средняя оценка</div>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.5rem;">
+                <div class="card">
+                    <h3 style="margin-bottom: 1rem;">Просмотры за 30 дней</h3>
+                    <div style="display:flex; align-items:flex-end; gap:4px; height:120px;">
+                        ${dailyViews.length === 0
+                            ? '<div class="empty-state" style="padding:1rem;">Нет данных</div>'
+                            : dailyViews.map(d => `
+                                <div title="${d.date}: ${d.count}" style="
+                                    flex:1; background:var(--primary); border-radius:3px 3px 0 0;
+                                    height:${(Number(d.count) / maxViews) * 100}%;
+                                    min-height:4px; opacity:0.85;
+                                "></div>
+                            `).join('')}
+                    </div>
+                </div>
+                <div class="card">
+                    <h3 style="margin-bottom: 1rem;">Топ товаров по просмотрам</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Товар</th><th>Просмотры</th><th>За неделю</th></tr></thead>
+                            <tbody>
+                                ${topProducts.length === 0
+                                    ? '<tr><td colspan="3" style="text-align:center;color:var(--text-muted)">Нет товаров</td></tr>'
+                                    : topProducts.map(p => `
+                                        <tr>
+                                            <td>${escapeHtml(p.title)}</td>
+                                            <td>${p.views}</td>
+                                            <td>${p.views_week}</td>
+                                        </tr>
+                                    `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 1.5rem;">
+                <h3 style="margin-bottom: 1rem;">Добавить товар</h3>
+                <form id="add-product-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Название *</label>
+                            <input name="title" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Цена (₽) *</label>
+                            <input name="price" type="number" min="1" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Описание</label>
+                        <textarea name="description" rows="2"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Категория</label>
+                            <select name="category">
+                                <option value="furniture">Мебель</option>
+                                <option value="lighting">Освещение</option>
+                                <option value="decor">Декор</option>
+                                <option value="general">Прочее</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>3D модель (Poliigon)</label>
+                            <select name="model_id" id="model-select">
+                                ${MODELS_CONFIG.products.map(m =>
+                                    `<option value="${m.id}" data-url="${m.url}" data-scale="${m.scale}" data-texture="${m.textureSet}">
+                                        ${m.name}
+                                    </option>`
+                                ).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Количество</label>
+                            <input name="stock" type="number" min="0" value="1">
+                        </div>
+                        <div class="form-group">
+                            <label>Масштаб модели</label>
+                            <input name="model_scale" type="number" step="0.1" value="1" id="scale-input">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Добавить товар</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom: 1rem;">Мои товары</h3>
+                <div id="my-products">Загрузка...</div>
+            </div>
+        `;
+
+        const modelSelect = document.getElementById('model-select');
+        modelSelect.addEventListener('change', () => {
+            const opt = modelSelect.selectedOptions[0];
+            document.getElementById('scale-input').value = opt.dataset.scale;
+        });
+
+        document.getElementById('add-product-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const opt = modelSelect.selectedOptions[0];
+
+            try {
+                await api.createProduct({
+                    title: form.title.value,
+                    description: form.description.value,
+                    price: Number(form.price.value),
+                    category: form.category.value,
+                    model_url: opt.dataset.url,
+                    model_id: opt.value,
+                    texture_set: opt.dataset.texture,
+                    model_scale: Number(form.model_scale.value),
+                    stock: Number(form.stock.value)
+                });
+                showToast('Товар добавлен!', 'success');
+                form.reset();
+                loadMyProducts(app);
+                renderSellerDashboard(container, app);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+
+        await loadMyProducts(app);
+    } catch (err) {
+        container.innerHTML = `<div class="empty-state">Ошибка: ${escapeHtml(err.message)}</div>`;
+    }
+}
+
+async function loadMyProducts(app) {
+    const wrap = document.getElementById('my-products');
+    if (!wrap) return;
+
+    try {
+        const { products } = await api.getProducts({ seller_id: app.user.id });
+
+        if (products.length === 0) {
+            wrap.innerHTML = '<div class="empty-state">У вас пока нет товаров</div>';
+            return;
+        }
+
+        wrap.innerHTML = `
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Товар</th><th>Цена</th><th>Просмотры</th><th>Статус</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        ${products.map(p => `
+                            <tr>
+                                <td>${escapeHtml(p.title)}</td>
+                                <td>${formatPrice(p.price)}</td>
+                                <td>${p.views}</td>
+                                <td>${p.is_active ? '✅ Активен' : '❌ Скрыт'}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-danger delete-product" data-id="${p.id}">Удалить</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+        wrap.querySelectorAll('.delete-product').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!confirm('Удалить товар?')) return;
+                try {
+                    await api.deleteProduct(btn.dataset.id);
+                    showToast('Товар удалён', 'success');
+                    loadMyProducts(app);
+                } catch (err) {
+                    showToast(err.message, 'error');
+                }
+            });
+        });
+    } catch (err) {
+        wrap.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+    }
+}
