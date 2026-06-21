@@ -21,7 +21,7 @@ const __dirname = dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 8000;
 const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/shop3d';
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_in_production';
+const JWT_SECRET = process.env.JWT_SECRET || '2f880233f61303c89249a8162e00c105a9b13391baa01aafc240d44e37aeeaac';
 
 const fastify = Fastify({ logger: false });
 
