@@ -1,5 +1,4 @@
 import { dbManager } from '../../database/DatabaseManager.js';
-import { hashPassword, sanitizeUser } from '../utils/auth.js';
 
 export async function adminRoutes(fastify) {
     fastify.get('/api/admin/users', {
@@ -36,16 +35,34 @@ export async function adminRoutes(fastify) {
             return reply.code(400).send({ error: 'Недопустимая роль' });
         }
 
-        const result = await dbManager.query(
-            `UPDATE users SET role = $1,
-                seller_status = CASE WHEN $1 = 'seller' THEN 'approved' ELSE seller_status END,
-                updated_at = NOW()
-             WHERE id = $2
-             RETURNING id, email, name, role, seller_status`,
-            [role, id]
-        );
+        const userId = Number(id);
+        if (!userId || Number.isNaN(userId)) {
+            return reply.code(400).send({ error: 'Некорректный ID пользователя' });
+        }
 
-        return { user: result.rows[0] };
+        try {
+            const result = await dbManager.query(
+                `UPDATE users SET
+                    role = $1,
+                    seller_status = CASE
+                        WHEN $2 = 'seller' THEN 'approved'
+                        ELSE 'none'
+                    END,
+                    updated_at = NOW()
+                 WHERE id = $3
+                 RETURNING id, email, name, role, seller_status`,
+                [role, role, userId]
+            );
+
+            if (result.rows.length === 0) {
+                return reply.code(404).send({ error: 'Пользователь не найден' });
+            }
+
+            return { user: result.rows[0] };
+        } catch (err) {
+            console.error('[admin] update role:', err);
+            return reply.code(500).send({ error: 'Не удалось обновить роль пользователя' });
+        }
     });
 
     fastify.get('/api/admin/seller-requests', {

@@ -69,7 +69,7 @@ export async function renderAdminPanel(container) {
                                     <td>${escapeHtml(u.name)}</td>
                                     <td>${escapeHtml(u.email)}</td>
                                     <td>
-                                        <select class="role-select" data-user-id="${u.id}">
+                                        <select class="glass-select role-select" data-user-id="${u.id}">
                                             <option value="buyer" ${u.role === 'buyer' ? 'selected' : ''}>Покупатель</option>
                                             <option value="seller" ${u.role === 'seller' ? 'selected' : ''}>Продавец</option>
                                             <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Админ</option>
@@ -134,11 +134,15 @@ export async function renderAdminPanel(container) {
         });
 
         container.querySelectorAll('.role-select').forEach(select => {
+            select.dataset.currentRole = select.value;
             select.addEventListener('change', async () => {
+                const previous = select.dataset.currentRole;
                 try {
                     await api.updateUserRole(select.dataset.userId, select.value);
+                    select.dataset.currentRole = select.value;
                     showToast('Роль обновлена', 'success');
                 } catch (err) {
+                    select.value = previous;
                     showToast(err.message, 'error');
                 }
             });

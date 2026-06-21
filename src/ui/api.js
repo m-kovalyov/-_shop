@@ -78,6 +78,15 @@ class ApiClient {
         });
     }
 
+    uploadProductModel(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        return this.request('/upload/product-model', {
+            method: 'POST',
+            rawBody: formData
+        });
+    }
+
     updateProduct(id, data) {
         return this.request(`/products/${id}`, { method: 'PUT', body: data });
     }

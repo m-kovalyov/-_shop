@@ -43,7 +43,7 @@ export async function renderSellerDashboard(container, app) {
                             ? '<div class="empty-state" style="padding:1rem;">Нет данных</div>'
                             : dailyViews.map(d => `
                                 <div title="${d.date}: ${d.count}" style="
-                                    flex:1; background:var(--primary); border-radius:3px 3px 0 0;
+                                    flex:1; background:var(--accent); border-radius:3px 3px 0 0;
                                     height:${(Number(d.count) / maxViews) * 100}%;
                                     min-height:4px; opacity:0.85;
                                 "></div>
@@ -91,7 +91,7 @@ export async function renderSellerDashboard(container, app) {
                     <div class="form-row">
                         <div class="form-group">
                             <label>Категория</label>
-                            <select name="category">
+                            <select name="category" class="glass-select">
                                 <option value="furniture">Мебель</option>
                                 <option value="lighting">Освещение</option>
                                 <option value="decor">Декор</option>
@@ -99,15 +99,30 @@ export async function renderSellerDashboard(container, app) {
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>3D модель (Poliigon)</label>
-                            <select name="model_id" id="model-select">
-                                ${MODELS_CONFIG.products.map(m =>
-                                    `<option value="${m.id}" data-url="${m.url}" data-scale="${m.scale}" data-texture="${m.textureSet}">
-                                        ${m.name}
-                                    </option>`
-                                ).join('')}
+                            <label>Источник 3D модели</label>
+                            <select id="model-source" class="glass-select">
+                                <option value="preset">Готовая модель</option>
+                                <option value="upload">Загрузить свою (GLB/GLTF)</option>
                             </select>
                         </div>
+                    </div>
+                    <div class="form-group" id="preset-model-group">
+                        <label>Готовая модель</label>
+                        <select name="model_id" id="model-select" class="glass-select">
+                            ${MODELS_CONFIG.products.map(m =>
+                                `<option value="${m.id}" data-url="${m.url}" data-scale="${m.scale}" data-texture="${m.textureSet}">
+                                    ${m.name}
+                                </option>`
+                            ).join('')}
+                        </select>
+                    </div>
+                    <div class="form-group hidden" id="upload-model-group">
+                        <label>3D модель <span class="label-hint">(GLB/GLTF до 50 МБ)</span></label>
+                        <label class="file-input glass-file-input">
+                            <input type="file" id="product-model" accept=".glb,.gltf,model/gltf-binary,model/gltf+json">
+                            <span class="file-input-label">Выберите файл модели</span>
+                        </label>
+                        <div id="model-file-name" class="file-name"></div>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
@@ -121,7 +136,10 @@ export async function renderSellerDashboard(container, app) {
                     </div>
                     <div class="form-group">
                         <label>Карточка товара <span class="label-hint">(опционально, JPG/PNG/WebP до 5 МБ)</span></label>
-                        <input type="file" name="image" id="product-image" accept="image/jpeg,image/png,image/webp,image/gif">
+                        <label class="file-input glass-file-input">
+                            <input type="file" name="image" id="product-image" accept="image/jpeg,image/png,image/webp,image/gif">
+                            <span class="file-input-label">Выберите изображение</span>
+                        </label>
                         <div id="image-preview" class="image-preview hidden"></div>
                     </div>
                     <button type="submit" class="btn btn-primary">Добавить товар</button>
@@ -135,9 +153,35 @@ export async function renderSellerDashboard(container, app) {
         `;
 
         const modelSelect = document.getElementById('model-select');
+        const modelSource = document.getElementById('model-source');
+        const presetGroup = document.getElementById('preset-model-group');
+        const uploadGroup = document.getElementById('upload-model-group');
+        const modelFileInput = document.getElementById('product-model');
+        const modelFileName = document.getElementById('model-file-name');
+
+        modelSource.addEventListener('change', () => {
+            const isUpload = modelSource.value === 'upload';
+            presetGroup.classList.toggle('hidden', isUpload);
+            uploadGroup.classList.toggle('hidden', !isUpload);
+        });
+
         modelSelect.addEventListener('change', () => {
             const opt = modelSelect.selectedOptions[0];
             document.getElementById('scale-input').value = opt.dataset.scale;
+        });
+
+        modelFileInput.addEventListener('change', () => {
+            const file = modelFileInput.files[0];
+            modelFileName.textContent = file ? file.name : '';
+        });
+
+        document.querySelectorAll('.glass-file-input input[type="file"]').forEach(input => {
+            input.addEventListener('change', () => {
+                const label = input.closest('.glass-file-input')?.querySelector('.file-input-label');
+                if (label && input.files[0]) {
+                    label.textContent = input.files[0].name;
+                }
+            });
         });
 
         const imageInput = document.getElementById('product-image');
@@ -157,7 +201,7 @@ export async function renderSellerDashboard(container, app) {
         document.getElementById('add-product-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const form = e.target;
-            const opt = modelSelect.selectedOptions[0];
+            const isUpload = modelSource.value === 'upload';
 
             try {
                 let image_url = null;
@@ -167,14 +211,33 @@ export async function renderSellerDashboard(container, app) {
                     image_url = upload.url;
                 }
 
+                let model_url, model_id, texture_set;
+
+                if (isUpload) {
+                    const modelFile = modelFileInput.files[0];
+                    if (!modelFile) {
+                        showToast('Выберите GLB/GLTF файл модели', 'error');
+                        return;
+                    }
+                    const modelUpload = await api.uploadProductModel(modelFile);
+                    model_url = modelUpload.url;
+                    model_id = `custom-${Date.now()}`;
+                    texture_set = null;
+                } else {
+                    const opt = modelSelect.selectedOptions[0];
+                    model_url = opt.dataset.url;
+                    model_id = opt.value;
+                    texture_set = opt.dataset.texture;
+                }
+
                 await api.createProduct({
                     title: form.title.value,
                     description: form.description.value,
                     price: Number(form.price.value),
                     category: form.category.value,
-                    model_url: opt.dataset.url,
-                    model_id: opt.value,
-                    texture_set: opt.dataset.texture,
+                    model_url,
+                    model_id,
+                    texture_set,
                     model_scale: Number(form.model_scale.value),
                     stock: Number(form.stock.value),
                     image_url

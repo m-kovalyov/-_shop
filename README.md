@@ -61,13 +61,14 @@ cp .env.example .env
 ```bash
 npm install
 npm run db:seed    # Демо-данные (админ, продавец, товары)
-npm start          # Сервер на http://localhost:8000
+npm run dev        # Сервер с автоперезапуском на http://localhost:8000
+npm start          # Продакшн без watch
 ```
 
-Для разработки с hot-reload:
+Для фронтенда с hot-reload (Vite):
 
 ```bash
-npm run dev        # Vite на http://localhost:5173 (проксирует API)
+npm run dev:client # http://localhost:5173 (проксирует API)
 ```
 
 ### Демо-аккаунты

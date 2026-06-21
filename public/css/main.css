@@ -377,28 +377,55 @@ a:hover {
   margin-bottom: 1.5rem;
 }
 
-.glass-input {
+.catalog-toolbar .glass-input {
   flex: 1;
-  padding: 0.65rem 1rem;
-  background: rgba(255, 255, 255, 0.5);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.glass-input,
+.glass-select,
+.form-group select,
+.role-select {
+  padding: 0.65rem 2.25rem 0.65rem 1rem;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: var(--radius-sm);
   font-family: var(--font);
   font-size: 0.9375rem;
   color: var(--text);
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%236e6e73' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  cursor: pointer;
 }
 
-.glass-input:focus {
+.glass-input:focus,
+.glass-select:focus,
+.form-group select:focus,
+.role-select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.15);
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.glass-input {
+  background-image: none;
+  cursor: text;
 }
 
 .glass-select {
   flex: 0 0 auto;
   min-width: 160px;
-  cursor: pointer;
+}
+
+.role-select {
+  min-width: 130px;
+  font-size: 0.8125rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
 .product-card {
@@ -515,9 +542,8 @@ a:hover {
   color: var(--text-secondary);
 }
 
-.form-group input,
-.form-group textarea,
-.form-group select {
+.form-group input:not([type="file"]),
+.form-group textarea {
   width: 100%;
   padding: 0.65rem 1rem;
   background: rgba(255, 255, 255, 0.55);
@@ -528,12 +554,56 @@ a:hover {
   color: var(--text);
 }
 
-.form-group input:focus,
-.form-group textarea:focus,
-.form-group select:focus {
+.form-group select {
+  width: 100%;
+}
+
+.form-group input:not([type="file"]):focus,
+.form-group textarea:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
+}
+
+/* File inputs */
+.glass-file-input {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem 1rem;
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px dashed rgba(0, 113, 227, 0.35);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  text-align: center;
+}
+
+.glass-file-input:hover {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: var(--accent);
+}
+
+.glass-file-input input[type="file"] {
+  display: none;
+}
+
+.file-input-label {
+  font-size: 0.875rem;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.file-name {
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.hidden {
+  display: none !important;
 }
 
 .form-row {

@@ -28,26 +28,26 @@ await fastify.register(fastifyCors, { origin: true });
 await fastify.register(fastifyJwt, { secret: JWT_SECRET });
 
 await fastify.register(multipart, {
-    limits: { fileSize: 5 * 1024 * 1024 }
+    limits: { fileSize: 50 * 1024 * 1024 }
 });
 
 fastify.decorate('authenticate', async function (request, reply) {
     try {
         await request.jwtVerify();
     } catch {
-        reply.code(401).send({ error: 'Требуется авторизация' });
+        return reply.code(401).send({ error: 'Требуется авторизация' });
     }
 });
 
 fastify.decorate('requireSeller', async function (request, reply) {
     if (!['seller', 'admin'].includes(request.user?.role)) {
-        reply.code(403).send({ error: 'Доступ только для продавцов' });
+        return reply.code(403).send({ error: 'Доступ только для продавцов' });
     }
 });
 
 fastify.decorate('requireAdmin', async function (request, reply) {
     if (request.user?.role !== 'admin') {
-        reply.code(403).send({ error: 'Доступ только для администраторов' });
+        return reply.code(403).send({ error: 'Доступ только для администраторов' });
     }
 });
 
