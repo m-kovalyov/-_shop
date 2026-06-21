@@ -142,6 +142,30 @@ class ApiClient {
     getAdminStats() {
         return this.request('/admin/stats');
     }
+
+    getCategories() {
+        return this.request('/categories');
+    }
+
+    getSellerCategories() {
+        return this.request('/seller/categories');
+    }
+
+    createCategory(name) {
+        return this.request('/seller/categories', { method: 'POST', body: { name } });
+    }
+
+    createOrder(data) {
+        return this.request('/orders', { method: 'POST', body: data });
+    }
+
+    getOrders() {
+        return this.request('/orders');
+    }
+
+    getOrder(id) {
+        return this.request(`/orders/${id}`);
+    }
 }
 
 export const api = new ApiClient();

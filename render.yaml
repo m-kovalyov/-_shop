@@ -1,0 +1,26 @@
+# Blueprint для деплоя на Render.com
+# Dashboard → New → Blueprint → подключите репозиторий
+
+databases:
+  - name: shop3d-db
+    plan: free
+    databaseName: shop3d
+    user: shop3d
+
+services:
+  - type: web
+    name: shop3d
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shop3d-db
+          property: connectionString

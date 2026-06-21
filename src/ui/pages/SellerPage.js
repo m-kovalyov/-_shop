@@ -6,8 +6,9 @@ export async function renderSellerDashboard(container, app) {
     container.innerHTML = '<div class="empty-state">Загрузка панели продавца...</div>';
 
     try {
-        const [{ stats, topProducts, dailyViews }] = await Promise.all([
-            api.getSellerAnalytics()
+        const [{ stats, topProducts, dailyViews }, { categories: sellerCategories }] = await Promise.all([
+            api.getSellerAnalytics(),
+            api.getSellerCategories()
         ]);
 
         const maxViews = Math.max(...dailyViews.map(d => Number(d.count)), 1);
@@ -90,12 +91,13 @@ export async function renderSellerDashboard(container, app) {
                     </div>
                     <div class="form-row">
                         <div class="form-group">
-                            <label>Категория</label>
-                            <select name="category" class="glass-select">
-                                <option value="furniture">Мебель</option>
-                                <option value="lighting">Освещение</option>
-                                <option value="decor">Декор</option>
-                                <option value="general">Прочее</option>
+                            <label>Категория *</label>
+                            <select id="category-select" class="glass-select" required>
+                                <option value="">Выберите категорию</option>
+                                ${sellerCategories.map(c =>
+                                    `<option value="${c.id}">${escapeHtml(c.name)}</option>`
+                                ).join('')}
+                                <option value="__new__">+ Создать новую</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -105,6 +107,10 @@ export async function renderSellerDashboard(container, app) {
                                 <option value="upload">Загрузить свою (GLB/GLTF)</option>
                             </select>
                         </div>
+                    </div>
+                    <div class="form-group hidden" id="new-category-group">
+                        <label>Название новой категории *</label>
+                        <input id="new-category-name" placeholder="Например: Освещение, Мебель...">
                     </div>
                     <div class="form-group" id="preset-model-group">
                         <label>Готовая модель</label>
@@ -154,6 +160,9 @@ export async function renderSellerDashboard(container, app) {
 
         const modelSelect = document.getElementById('model-select');
         const modelSource = document.getElementById('model-source');
+        const categorySelect = document.getElementById('category-select');
+        const newCategoryGroup = document.getElementById('new-category-group');
+        const newCategoryName = document.getElementById('new-category-name');
         const presetGroup = document.getElementById('preset-model-group');
         const uploadGroup = document.getElementById('upload-model-group');
         const modelFileInput = document.getElementById('product-model');
@@ -163,6 +172,12 @@ export async function renderSellerDashboard(container, app) {
             const isUpload = modelSource.value === 'upload';
             presetGroup.classList.toggle('hidden', isUpload);
             uploadGroup.classList.toggle('hidden', !isUpload);
+        });
+
+        categorySelect.addEventListener('change', () => {
+            const isNew = categorySelect.value === '__new__';
+            newCategoryGroup.classList.toggle('hidden', !isNew);
+            if (isNew) newCategoryName.focus();
         });
 
         modelSelect.addEventListener('change', () => {
@@ -230,11 +245,28 @@ export async function renderSellerDashboard(container, app) {
                     texture_set = opt.dataset.texture;
                 }
 
+                let category_id = null;
+                let category_name = null;
+
+                if (categorySelect.value === '__new__') {
+                    category_name = newCategoryName.value.trim();
+                    if (!category_name) {
+                        showToast('Укажите название новой категории', 'error');
+                        return;
+                    }
+                } else if (categorySelect.value) {
+                    category_id = Number(categorySelect.value);
+                } else {
+                    showToast('Выберите или создайте категорию', 'error');
+                    return;
+                }
+
                 await api.createProduct({
                     title: form.title.value,
                     description: form.description.value,
                     price: Number(form.price.value),
-                    category: form.category.value,
+                    category_id,
+                    category_name,
                     model_url,
                     model_id,
                     texture_set,

@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { ProductViewer } from '../../core/ProductViewer.js';
 import { joinProductRoom, leaveProductRoom } from '../socket.js';
+import { cart } from '../cart.js';
 import { formatPrice, formatDate, renderStars, showLoading, showToast, escapeHtml } from '../utils.js';
 
 export async function renderProduct(container, app, productId) {
@@ -31,6 +32,7 @@ export async function renderProduct(container, app, productId) {
                     <div class="product-meta product-meta-block">
                         <div>Продавец: <strong>${escapeHtml(product.seller_name ?? '—')}</strong></div>
                         <div>Категория: ${escapeHtml(product.category)}</div>
+                        <div>В наличии: ${product.stock} шт.</div>
                         <div>Просмотров: ${product.views}</div>
                         ${product.texture_set ? `<div>Текстуры: ${escapeHtml(product.texture_set)}</div>` : ''}
                     </div>
@@ -40,6 +42,17 @@ export async function renderProduct(container, app, productId) {
                             <div class="review-stars">${renderStars(Number(summary.average))}</div>
                             <div class="rating-count">${summary.total} отзывов</div>
                         </div>
+                    </div>
+                    <div class="product-actions">
+                        <div class="form-group" style="margin-bottom:0.75rem;">
+                            <label>Количество</label>
+                            <input type="number" id="add-qty" min="1" max="${product.stock}" value="1" class="glass-input" style="max-width:100px;">
+                        </div>
+                        <button type="button" class="btn btn-primary" id="add-to-cart-btn" style="width:100%;"
+                            ${product.stock < 1 ? 'disabled' : ''}>
+                            ${product.stock < 1 ? 'Нет в наличии' : 'В корзину'}
+                        </button>
+                        <a href="/cart" class="btn btn-glass" data-link style="width:100%;margin-top:0.5rem;">Перейти в корзину</a>
                     </div>
                 </div>
             </div>
@@ -66,6 +79,12 @@ export async function renderProduct(container, app, productId) {
         showLoading(false);
 
         renderReviewForm(document.getElementById('review-form-wrap'), app, productId);
+
+        document.getElementById('add-to-cart-btn')?.addEventListener('click', () => {
+            const qty = Number(document.getElementById('add-qty').value) || 1;
+            cart.addItem(product, qty);
+            showToast('Товар добавлен в корзину', 'success');
+        });
 
         document.querySelectorAll('.helpful-btn').forEach(btn => {
             btn.addEventListener('click', async () => {

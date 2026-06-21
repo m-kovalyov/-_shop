@@ -1,12 +1,14 @@
 import { api } from './api.js';
 import { connectSocket, disconnectSocket } from './socket.js';
 import { showToast, roleLabel } from './utils.js';
+import { cart, updateCartBadge } from './cart.js';
 import { renderHome } from './pages/HomePage.js';
 import { renderCatalog } from './pages/CatalogPage.js';
 import { renderProduct } from './pages/ProductPage.js';
 import { renderAuth } from './pages/AuthPage.js';
 import { renderSellerDashboard } from './pages/SellerPage.js';
 import { renderAdminPanel } from './pages/AdminPage.js';
+import { renderCart, renderOrders } from './pages/CartPage.js';
 
 class App {
     constructor() {
@@ -21,15 +23,19 @@ class App {
             try {
                 const { user } = await api.getMe();
                 this.user = user;
+                cart.setUserId(user.id);
                 connectSocket(user);
             } catch {
                 api.setToken(null);
             }
         }
 
+        window.addEventListener('cart-updated', updateCartBadge);
+
         this.renderNav();
         this.renderAuthPanel();
         this.setupRouting();
+        updateCartBadge();
 
         const path = window.location.pathname;
         this.navigate(path === '/' ? '/home' : path);
@@ -39,8 +45,13 @@ class App {
         const nav = document.getElementById('main-nav');
         const links = [
             { href: '/home', label: 'Главная' },
-            { href: '/catalog', label: 'Каталог' }
+            { href: '/catalog', label: 'Каталог' },
+            { href: '/cart', label: 'Корзина', badge: true }
         ];
+
+        if (this.user) {
+            links.push({ href: '/orders', label: 'Мои заказы' });
+        }
 
         if (this.user?.role === 'seller' || this.user?.role === 'admin') {
             links.push({ href: '/seller', label: 'Панель продавца' });
@@ -50,9 +61,12 @@ class App {
             links.push({ href: '/admin', label: 'Админ' });
         }
 
-        nav.innerHTML = links.map(l =>
-            `<a href="${l.href}" data-link>${l.label}</a>`
-        ).join('');
+        nav.innerHTML = links.map(l => {
+            const badge = l.badge
+                ? `<span id="cart-badge" class="nav-badge hidden">${cart.getCount()}</span>`
+                : '';
+            return `<a href="${l.href}" data-link>${l.label}${badge}</a>`;
+        }).join('');
     }
 
     renderAuthPanel() {
@@ -118,6 +132,12 @@ class App {
             case '/catalog':
                 renderCatalog(main, this);
                 break;
+            case '/cart':
+                renderCart(main, this);
+                break;
+            case '/orders':
+                renderOrders(main, this);
+                break;
             case '/auth':
                 renderAuth(main, this);
                 break;
@@ -143,20 +163,25 @@ class App {
                     main.innerHTML = '<div class="empty-state">Страница не найдена</div>';
                 }
         }
+
+        updateCartBadge();
     }
 
     async setUser(user, token) {
         if (token) api.setToken(token);
         this.user = user;
+        cart.setUserId(user?.id ?? null);
         if (user) connectSocket(user);
         else disconnectSocket();
         this.renderNav();
         this.renderAuthPanel();
+        updateCartBadge();
     }
 
     async logout() {
         api.setToken(null);
         this.user = null;
+        cart.setUserId(null);
         disconnectSocket();
         this.renderNav();
         this.renderAuthPanel();

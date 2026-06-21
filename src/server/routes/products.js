@@ -1,14 +1,17 @@
 import { dbManager } from '../../database/DatabaseManager.js';
+import { resolveCategory } from './categories.js';
 
 export async function productRoutes(fastify) {
     fastify.get('/api/products', async (request) => {
         const { category, search, seller_id } = request.query ?? {};
         let query = `
             SELECT p.*, u.name AS seller_name,
+                   COALESCE(c.name, p.category) AS category,
                    COALESCE(AVG(r.rating), 0) AS avg_rating,
                    COUNT(r.id) AS review_count
             FROM products p
             LEFT JOIN users u ON p.seller_id = u.id
+            LEFT JOIN categories c ON c.id = p.category_id
             LEFT JOIN reviews r ON r.product_id = p.id
             WHERE p.is_active = TRUE
         `;
@@ -16,7 +19,7 @@ export async function productRoutes(fastify) {
 
         if (category) {
             params.push(category);
-            query += ` AND p.category = $${params.length}`;
+            query += ` AND COALESCE(c.name, p.category) = $${params.length}`;
         }
 
         if (search) {
@@ -29,7 +32,7 @@ export async function productRoutes(fastify) {
             query += ` AND p.seller_id = $${params.length}`;
         }
 
-        query += ' GROUP BY p.id, u.name ORDER BY p.created_at DESC';
+        query += ' GROUP BY p.id, u.name, c.name ORDER BY p.created_at DESC';
 
         const result = await dbManager.query(query, params);
         return { products: result.rows };
@@ -40,13 +43,15 @@ export async function productRoutes(fastify) {
 
         const result = await dbManager.query(
             `SELECT p.*, u.name AS seller_name,
+                    COALESCE(c.name, p.category) AS category,
                     COALESCE(AVG(r.rating), 0) AS avg_rating,
                     COUNT(r.id) AS review_count
              FROM products p
              LEFT JOIN users u ON p.seller_id = u.id
+             LEFT JOIN categories c ON c.id = p.category_id
              LEFT JOIN reviews r ON r.product_id = p.id
              WHERE p.id = $1 AND p.is_active = TRUE
-             GROUP BY p.id, u.name`,
+             GROUP BY p.id, u.name, c.name`,
             [id]
         );
 
@@ -73,22 +78,36 @@ export async function productRoutes(fastify) {
     fastify.post('/api/products', {
         onRequest: [fastify.authenticate, fastify.requireSeller]
     }, async (request, reply) => {
-        const { title, description, price, category, model_url, model_id, texture_set, model_scale, stock, image_url } = request.body ?? {};
+        const { title, description, price, category, category_id, category_name,
+            model_url, model_id, texture_set, model_scale, stock, image_url } = request.body ?? {};
 
         if (!title || !price || !model_url) {
             return reply.code(400).send({ error: 'Заполните обязательные поля' });
         }
 
+        let categoryRow;
+        try {
+            categoryRow = await resolveCategory(dbManager, request.user.id, {
+                category_id, category_name, category
+            });
+        } catch (err) {
+            if (err.message === 'CATEGORY_NOT_FOUND') {
+                return reply.code(400).send({ error: 'Категория не найдена' });
+            }
+            throw err;
+        }
+
         const result = await dbManager.query(
-            `INSERT INTO products (seller_id, title, description, price, category, model_url, model_id, texture_set, model_scale, stock, image_url)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            `INSERT INTO products (seller_id, title, description, price, category, category_id, model_url, model_id, texture_set, model_scale, stock, image_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              RETURNING *`,
             [
                 request.user.id,
                 title,
                 description ?? '',
                 price,
-                category ?? 'general',
+                categoryRow.name,
+                categoryRow.id,
                 model_url,
                 model_id ?? null,
                 texture_set ?? null,

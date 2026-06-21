@@ -10,6 +10,8 @@ import { authRoutes } from './src/server/routes/auth.js';
 import { productRoutes } from './src/server/routes/products.js';
 import { reviewRoutes } from './src/server/routes/reviews.js';
 import { adminRoutes } from './src/server/routes/admin.js';
+import { categoryRoutes } from './src/server/routes/categories.js';
+import { orderRoutes } from './src/server/routes/orders.js';
 import { uploadRoutes } from './src/server/routes/upload.js';
 import { initSocketIO } from './src/server/sockets/index.js';
 import multipart from '@fastify/multipart';
@@ -72,11 +74,21 @@ await productRoutes(fastify);
 await reviewRoutes(fastify);
 await adminRoutes(fastify);
 await uploadRoutes(fastify);
+await categoryRoutes(fastify);
+await orderRoutes(fastify);
 
 fastify.get('/api/health', async () => ({
     status: 'ok',
     db: dbManager.isConnected()
 }));
+
+fastify.setNotFoundHandler(async (request, reply) => {
+    if (request.url.startsWith('/api/')) {
+        return reply.code(404).send({ error: 'Не найдено' });
+    }
+
+    return reply.sendFile('index.html');
+});
 
 const dbConnected = await dbManager.usePostgres(DATABASE_URL);
 

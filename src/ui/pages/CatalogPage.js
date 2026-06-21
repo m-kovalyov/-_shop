@@ -1,21 +1,19 @@
 import { api } from '../api.js';
 import { formatPrice, renderStars, escapeHtml } from '../utils.js';
 
-const PLACEHOLDER_LABELS = {
-    furniture: 'Мебель',
-    lighting: 'Свет',
-    decor: 'Декор',
-    general: 'Товар'
-};
-
 function renderProductPreview(product) {
     if (product.image_url) {
         return `<img src="${escapeHtml(product.image_url)}" alt="${escapeHtml(product.title)}" class="product-card-img" loading="lazy">`;
     }
-    return `<span class="product-card-placeholder">${PLACEHOLDER_LABELS[product.category] ?? '3D'}</span>`;
+    const label = product.category && product.category !== 'general'
+        ? escapeHtml(product.category)
+        : '3D';
+    return `<span class="product-card-placeholder">${label}</span>`;
 }
 
 export async function renderCatalog(container) {
+    const { categories } = await api.getCategories().catch(() => ({ categories: [] }));
+
     container.innerHTML = `
         <section class="page-header">
             <h1 class="page-title">Каталог</h1>
@@ -23,11 +21,11 @@ export async function renderCatalog(container) {
         </section>
         <div class="catalog-toolbar glass-panel">
             <input type="search" id="search-input" class="glass-input" placeholder="Поиск">
-            <select id="category-filter" class="glass-input glass-select">
+            <select id="category-filter" class="glass-select">
                 <option value="">Все категории</option>
-                <option value="furniture">Мебель</option>
-                <option value="lighting">Освещение</option>
-                <option value="decor">Декор</option>
+                ${categories.map(c =>
+                    `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`
+                ).join('')}
             </select>
         </div>
         <div id="products-grid" class="card-grid">

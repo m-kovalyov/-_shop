@@ -99,10 +99,48 @@ export class PostgresProvider {
             CREATE INDEX IF NOT EXISTS idx_products_seller ON products(seller_id);
             CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
             CREATE INDEX IF NOT EXISTS idx_product_views_product ON product_views(product_id);
+
+            CREATE TABLE IF NOT EXISTS categories (
+                id SERIAL PRIMARY KEY,
+                seller_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name VARCHAR(100) NOT NULL,
+                created_at TIMESTAMP DEFAULT NOW(),
+                UNIQUE(seller_id, name)
+            );
+
+            CREATE TABLE IF NOT EXISTS orders (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'confirmed', 'shipped', 'delivered', 'cancelled')),
+                total DECIMAL(10, 2) NOT NULL,
+                shipping_address TEXT NOT NULL,
+                phone VARCHAR(50),
+                notes TEXT,
+                created_at TIMESTAMP DEFAULT NOW(),
+                updated_at TIMESTAMP DEFAULT NOW()
+            );
+
+            CREATE TABLE IF NOT EXISTS order_items (
+                id SERIAL PRIMARY KEY,
+                order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+                seller_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                title VARCHAR(255) NOT NULL,
+                price DECIMAL(10, 2) NOT NULL,
+                quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+            CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+            CREATE INDEX IF NOT EXISTS idx_categories_seller ON categories(seller_id);
         `);
 
         await this.pool.query(`
             ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url VARCHAR(500)
+        `);
+        await this.pool.query(`
+            ALTER TABLE products ADD COLUMN IF NOT EXISTS category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL
         `);
     }
 
