@@ -1,4 +1,5 @@
 import { dbManager } from '../../database/DatabaseManager.js';
+import { deleteProductById, deleteUserById } from '../utils/deleteHelpers.js';
 
 export async function adminRoutes(fastify) {
     fastify.get('/api/admin/users', {
@@ -14,14 +15,22 @@ export async function adminRoutes(fastify) {
     fastify.delete('/api/admin/users/:id', {
         onRequest: [fastify.authenticate, fastify.requireAdmin]
     }, async (request, reply) => {
-        const { id } = request.params;
+        const userId = Number(request.params.id);
 
-        if (Number(id) === request.user.id) {
+        if (!userId || Number.isNaN(userId)) {
+            return reply.code(400).send({ error: 'Некорректный ID пользователя' });
+        }
+
+        if (userId === Number(request.user.id)) {
             return reply.code(400).send({ error: 'Нельзя удалить себя' });
         }
 
-        await dbManager.query('DELETE FROM users WHERE id = $1', [id]);
-        fastify.io?.emit('userDeleted', { userId: Number(id) });
+        const result = await deleteUserById(userId);
+        if (!result.ok) {
+            return reply.code(result.status).send({ error: result.error });
+        }
+
+        fastify.io?.emit('userDeleted', { userId });
         return { message: 'Пользователь удалён' };
     });
 
@@ -134,9 +143,13 @@ export async function adminRoutes(fastify) {
 
     fastify.delete('/api/admin/products/:id', {
         onRequest: [fastify.authenticate, fastify.requireAdmin]
-    }, async (request) => {
-        const { id } = request.params;
-        await dbManager.query('DELETE FROM products WHERE id = $1', [id]);
+    }, async (request, reply) => {
+        const result = await deleteProductById(request.params.id);
+        if (!result.ok) {
+            return reply.code(result.status).send({ error: result.error });
+        }
+
+        fastify.io?.emit('productDeleted', { productId: Number(request.params.id) });
         return { message: 'Товар удалён' };
     });
 

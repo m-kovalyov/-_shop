@@ -16,8 +16,9 @@ class ApiClient {
 
     async request(path, options = {}) {
         const headers = { ...options.headers };
+        const hasJsonBody = options.body !== undefined && options.body !== null;
 
-        if (!options.rawBody) {
+        if (!options.rawBody && hasJsonBody) {
             headers['Content-Type'] = 'application/json';
         }
 
@@ -28,13 +29,13 @@ class ApiClient {
         const response = await fetch(`${API_BASE}${path}`, {
             ...options,
             headers,
-            body: options.rawBody ?? (options.body ? JSON.stringify(options.body) : undefined)
+            body: options.rawBody ?? (hasJsonBody ? JSON.stringify(options.body) : undefined)
         });
 
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-            throw new Error(data.error || `Ошибка ${response.status}`);
+            throw new Error(data.error || data.message || `Ошибка ${response.status}`);
         }
 
         return data;

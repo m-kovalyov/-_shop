@@ -1,5 +1,6 @@
 import { dbManager } from '../../database/DatabaseManager.js';
 import { resolveCategory } from './categories.js';
+import { deleteProductById } from '../utils/deleteHelpers.js';
 
 export async function productRoutes(fastify) {
     fastify.get('/api/products', async (request) => {
@@ -136,7 +137,7 @@ export async function productRoutes(fastify) {
             return reply.code(404).send({ error: 'Товар не найден' });
         }
 
-        if (existing.rows[0].seller_id !== request.user.id && request.user.role !== 'admin') {
+        if (Number(existing.rows[0].seller_id) !== Number(request.user.id) && request.user.role !== 'admin') {
             return reply.code(403).send({ error: 'Нет прав на редактирование' });
         }
 
@@ -160,25 +161,30 @@ export async function productRoutes(fastify) {
     fastify.delete('/api/products/:id', {
         onRequest: [fastify.authenticate]
     }, async (request, reply) => {
-        const { id } = request.params;
+        const productId = Number(request.params.id);
 
         const existing = await dbManager.query(
             'SELECT seller_id FROM products WHERE id = $1',
-            [id]
+            [productId]
         );
 
         if (existing.rows.length === 0) {
             return reply.code(404).send({ error: 'Товар не найден' });
         }
 
-        const isOwner = existing.rows[0].seller_id === request.user.id;
+        const isOwner = Number(existing.rows[0].seller_id) === Number(request.user.id);
         const isAdmin = request.user.role === 'admin';
 
         if (!isOwner && !isAdmin) {
             return reply.code(403).send({ error: 'Нет прав на удаление' });
         }
 
-        await dbManager.query('UPDATE products SET is_active = FALSE WHERE id = $1', [id]);
+        const result = await deleteProductById(productId);
+        if (!result.ok) {
+            return reply.code(result.status).send({ error: result.error });
+        }
+
+        fastify.io?.emit('productDeleted', { productId });
         return { message: 'Товар удалён' };
     });
 

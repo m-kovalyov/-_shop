@@ -142,6 +142,68 @@ export class PostgresProvider {
         await this.pool.query(`
             ALTER TABLE products ADD COLUMN IF NOT EXISTS category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL
         `);
+
+        await this._migrateForeignKeys().catch((err) => {
+            console.warn('[DB] FK migration warning:', err.message);
+        });
+    }
+
+    async _migrateForeignKeys() {
+        const rules = [
+            { table: 'products', column: 'seller_id', refTable: 'users', refColumn: 'id', onDelete: 'SET NULL' },
+            { table: 'products', column: 'category_id', refTable: 'categories', refColumn: 'id', onDelete: 'SET NULL' },
+            { table: 'product_views', column: 'product_id', refTable: 'products', refColumn: 'id', onDelete: 'CASCADE' },
+            { table: 'product_views', column: 'user_id', refTable: 'users', refColumn: 'id', onDelete: 'SET NULL' },
+            { table: 'reviews', column: 'product_id', refTable: 'products', refColumn: 'id', onDelete: 'CASCADE' },
+            { table: 'reviews', column: 'user_id', refTable: 'users', refColumn: 'id', onDelete: 'CASCADE' },
+            { table: 'seller_requests', column: 'user_id', refTable: 'users', refColumn: 'id', onDelete: 'CASCADE' },
+            { table: 'seller_requests', column: 'reviewed_by', refTable: 'users', refColumn: 'id', onDelete: 'SET NULL' },
+            { table: 'categories', column: 'seller_id', refTable: 'users', refColumn: 'id', onDelete: 'CASCADE' },
+            { table: 'orders', column: 'user_id', refTable: 'users', refColumn: 'id', onDelete: 'CASCADE' },
+            { table: 'order_items', column: 'order_id', refTable: 'orders', refColumn: 'id', onDelete: 'CASCADE' },
+            { table: 'order_items', column: 'product_id', refTable: 'products', refColumn: 'id', onDelete: 'SET NULL' },
+            { table: 'order_items', column: 'seller_id', refTable: 'users', refColumn: 'id', onDelete: 'SET NULL' }
+        ];
+
+        for (const rule of rules) {
+            const existing = await this.pool.query(
+                `SELECT tc.constraint_name, rc.delete_rule
+                 FROM information_schema.table_constraints tc
+                 JOIN information_schema.key_column_usage kcu
+                   ON tc.constraint_name = kcu.constraint_name
+                  AND tc.table_schema = kcu.table_schema
+                 JOIN information_schema.referential_constraints rc
+                   ON rc.constraint_name = tc.constraint_name
+                  AND rc.constraint_schema = tc.table_schema
+                 WHERE tc.constraint_type = 'FOREIGN KEY'
+                   AND tc.table_schema = 'public'
+                   AND tc.table_name = $1
+                   AND kcu.column_name = $2`,
+                [rule.table, rule.column]
+            );
+
+            const expectedRule = rule.onDelete.toUpperCase();
+            const current = existing.rows[0];
+
+            if (current && current.delete_rule === expectedRule) {
+                continue;
+            }
+
+            if (current) {
+                await this.pool.query(
+                    `ALTER TABLE ${rule.table} DROP CONSTRAINT "${current.constraint_name}"`
+                );
+            }
+
+            const constraintName = `${rule.table}_${rule.column}_fkey`;
+            await this.pool.query(
+                `ALTER TABLE ${rule.table}
+                 ADD CONSTRAINT ${constraintName}
+                 FOREIGN KEY (${rule.column})
+                 REFERENCES ${rule.refTable}(${rule.refColumn})
+                 ON DELETE ${rule.onDelete}`
+            );
+        }
     }
 
     getPool() {
